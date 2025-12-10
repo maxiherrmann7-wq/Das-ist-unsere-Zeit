@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zeitstrahl - Unsere Geschichte</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 15px;
+        }
+
+        .container {
+            width: 100%;
+            height: 100%;
+            background: white;
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            display: flex;
+            flex-direction: column;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 1.8em;
+            flex-shrink: 0;
+        }
+
+        h1:focus {
+            outline: 2px solid #667eea;
+            border-radius: 5px;
+        }
+
+        .timeline-wrapper {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px 0;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            gap: 60px;
+        }
+
+        .timeline-row {
+            display: block; /* Changed from flex to block for absolute positioning */
+            position: relative;
+            height: 250px; /* Fixed height for each row */
+            min-width: 100%; /* Will be updated by JS */
+            padding: 0 40px;
+            margin-bottom: 20px;
+            overflow-x: visible;
+        }
+
+        /* Horizontal Line */
+        .timeline-row::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 0;
+            right: 0;
+            height: 3px;
+            transform: translateY(-50%);
+            z-index: 1;
+        }
+
+        /* Gradient for Row 1: Red to Teal */
+        .timeline-row.row-1::before {
+            background: linear-gradient(to right, 
+                #ff6b6b 0%, #ff6b6b 60%, 
+                #4ecdc4 60%, #4ecdc4 100%);
+        }
+
+        /* Gradient for Row 2: Teal to Green */
+        .timeline-row.row-2::before {
+            background: linear-gradient(to right, 
+                #4ecdc4 0%, #4ecdc4 40%, 
+                #95e1d3 40%, #95e1d3 100%);
+        }
+
+        .section-header {
+            position: absolute;
+            top: 20px; /* Positioned relative to row top */
+            transform: translateX(-50%);
+            z-index: 10;
+            background: white;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-weight: bold;
+            font-size: 0.75em;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            white-space: nowrap;
+        }
+
+        .header-past {
+            color: #ff6b6b;
+            border: 2px solid #ff6b6b;
+            left: 40%; /* Adjusted for split */
+        }
+
+        .header-present-1 {
+            color: #4ecdc4;
+            border: 2px solid #4ecdc4;
+            left: 90%;
+        }
+
+        .header-present-2 {
+            color: #4ecdc4;
+            border: 2px solid #4ecdc4;
+            left: 30%;
+        }
+
+        .header-future {
+            color: #95e1d3;
+            border: 2px solid #95e1d3;
+            left: 80%;
+        }
+
+        .timeline-item {
+            position: absolute; /* Changed from relative to absolute */
+            width: 120px;
+            height: 100%;
+            z-index: 5;
+            display: block; 
+            top: 0;
+        }
+
+        /* Center Dot */
+        .timeline-dot {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: white;
+            border: 2px solid;
+            z-index: 5;
+        }
+
+        .timeline-item.past .timeline-dot { border-color: #ff6b6b; }
+        .timeline-item.present .timeline-dot { border-color: #4ecdc4; }
+        .timeline-item.future .timeline-dot { border-color: #95e1d3; }
+
+        /* Vertical Line */
+        .timeline-line {
+            position: absolute;
+            left: 50%;
+            width: 2px;
+            background: currentColor;
+            z-index: 4;
+            transform: translateX(-50%);
+            /* Height and Position set by JS/Classes */
+        }
+
+        .timeline-item.past .timeline-line { background-color: #ff6b6b; }
+        .timeline-item.present .timeline-line { background-color: #4ecdc4; }
+        .timeline-item.future .timeline-line { background-color: #95e1d3; }
+
+        /* Content Box */
+        .timeline-content {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+            background: #f8f9fa;
+            padding: 6px 8px;
+            border-radius: 6px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+            transition: box-shadow 0.3s ease, transform 0.3s ease; /* Only animate hover effects, not position */
+            cursor: grab;
+            text-align: center;
+            width: 100px; /* Fixed width for stability */
+            user-select: none;
+        }
+
+        .timeline-content:active {
+            cursor: grabbing;
+        }
+
+        .timeline-content:hover {
+            transform: scale(1.05);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        .timeline-item.past .timeline-content { border-top: 3px solid #ff6b6b; }
+        .timeline-item.present .timeline-content { border-top: 3px solid #4ecdc4; }
+        .timeline-item.future .timeline-content { border-top: 3px solid #95e1d3; }
+
+        .timeline-number {
+            display: block;
+            font-weight: bold;
+            font-size: 0.8em;
+            margin-bottom: 2px;
+        }
+
+        .timeline-item.past .timeline-number { color: #ff6b6b; }
+        .timeline-item.present .timeline-number { color: #4ecdc4; }
+        .timeline-item.future .timeline-number { color: #95e1d3; }
+
+        .timeline-title {
+            font-size: 0.7em;
+            color: #333;
+            font-weight: 500;
+            line-height: 1.2;
+            cursor: text;
+        }
+        
+        .timeline-title:focus {
+            outline: 1px solid #667eea;
+            background: white;
+        }
+
+        .edit-info {
+            text-align: center;
+            color: #666;
+            font-size: 0.75em;
+            margin-top: 8px;
+            flex-shrink: 0;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { height: 6px; width: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb { background: #888; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #555; }
+
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1 contenteditable="true"> Unsere Geschichte </h1>
+        
+        <div class="timeline-wrapper">
+            
+            <!-- ROW 1: Items 1-15 -->
+            <div class="timeline-row row-1">
+                <div class="section-header header-past">🔴 Vergangenheit</div>
+                <div class="section-header header-present-1">🟣 Heute (Teil 1)</div>
+
+                <!-- Items 1-15 generated here for brevity, will use JS to render or just hardcode -->
+                <!-- I will hardcode them to ensure structure is correct -->
+                
+                <!-- 1 -->
+                <div class="timeline-item past" data-direction="up" data-length="40">
+                    <div class="timeline-content" contenteditable="true">
+                        <span class="timeline-number">1</span>
+                        <div class="timeline-title">Erster Blick</div>
+                    </div>
+                    <div class="timeline-line"></div>
+                    <div class="timeline-dot"></div>
+                </div>
+                <!-- 2 -->
+                <div class="timeline-item past" data-direction="down" data-length="80">
+                    <div class="timeline-content" contenteditable="true">
+                        <span class="timeline-number">2</span>
+                        <div class="timeline-title">Faszination</div>
+                    </div>
+                    <div class="timeline-line"></div>
+                    <div class="timeline-dot"></div>
+                </div>
+                <!-- 3 -->
+                <div class="timeline-item past" data-direction="up" data-length="120">
+                    <div class="timeline-content" contenteditable="true">
+                        <span class="timeline-number">3</span>
+                        <div class="timeline-title">Erstes Gespräch</div>
+                    </div>
+                    <div class="timeline-line"></div>
+                    <div class="timeline-dot"></div>
+                </div>
+                <!-- 4 -->
+                <div class="timeline-item past" data-direction="down" data-length="40">
+                    <div class="timeline-content" contenteditable="true">
+                        <span class="timeline-number">4</span>
+                        <div class="timeline-title">Erste Nachricht</div>
+                    </div>
+                    <div class="timeline-line"></div>
+                    <div class="timeline-dot"></div>
+                </div>
+                <!-- 5 -->
+                <div class="timeline-item past" data-direction="up" data-length="120">
+                    <div class="timeline-content" contenteditable="true">
+                        <span class="timeline-number">5</span>
+                        <div class="timeline-title">Klick-Moment</div>
+                    </div>
+                    <div class="timeline-line"></div>
+                    <div class="timeline-dot"></div>
+                </div>
+                <!-- 6 -->
+                <div class="timeline-item past" data-direction="down" data-length="80">
+                    <div class="timeline-content" contenteditable="true">
+                        <span class="timeline-number">6</span>
+                        <div class="timeline-title">Eingebrannte Szene</div>
+                    </div>
+                    <div class="timeline-line"></div>
+                    <div class="timeline-dot"></div>
+                </div>
+                <!-- 7 -->
+                <div class="timeline-item past" data-direction="up" data-length="40">
+                    <div class="timeline-content" contenteditable="true">
+                        <span class="timeline-number">7</span>
+                        <div class="timeline-title">Vertrauen</div>
+                    </div>
+                    <div class="timeline-line"></div>
+                    <div class="timeline-dot"></div>
+                </div>
+                <!-- 8 -->
+                <div class="timeline-item past" data-direction="down" data-length="120">
+                    <div class="timeline-content" contenteditable="true">
+                        <span class="timeline-number">8</span>
+                        <div class="timeline-title">Erstes Date</div>
+                    </div>
+                    <div class="timeline-line"></div>
+                    <div class="timeline-dot"></div>
+                </div>
+                <!-- 9 -->
+                <div class="timeline-item past" data-direction="up" data-length="80">
+                    <div class="timeline-content" contenteditable="true">
+                        <span class="timeline-number">9</span>
+                        <div class="timeline-title">Lustiger Moment</div>
+                    </div>
+                    <div class="timeline-line"></div>
+                    <div class="timeline-dot"></div>
+                </div>
+                <!-- 10 -->
+                <div class="timeline-item past" data-direction="down" data-length="40">
+                    <div class="timeline-content" contenteditable="true">
+                        <span class="timeline-number">10</span>
+                        <div class="timeline-title">Ihre Persönlichkeit</div>
+                    </div>
+                    <div class="timeline-line"></div>
+                    <div class="timeline-dot"></div>
+                </div>
+                <!-- 11 -->
+                <div class="timeline-item past" data-direction="up" data-length="120">
+                    <div class="timeline-content" contenteditable="true">
+                        <span class="timeline-number">11</span>
+                        <div class="timeline-title">Sie wird wichtig</div>
+                    </div>
+                    <div class="timeline-line"></div>
+                    <div class="timeline-dot"></div>
+                </div>
+                <!-- 12 -->
+                <div class="timeline-item past" data-direction="down" data-length="80">
+                    <div class="timeline-content" contenteditable="true">
+                        <span class="timeline-number">12</span>
+                        <div class="timeline-title">Erster Erfolg</div>
+                    </div>
+                    <div class="timeline-line"></div>
+                    <div class="timeline-dot"></div>
+                </div>
+                <!-- 13 -->
+                <div class="timeline-item present" data-direction="up" data-length="120">
+                    <div class="timeline-content" contenteditable="true">
+                        <span class="timeline-number">13</span>
+                        <div class="timeline-title">Ein Wort</div>
+                    </div>
+                    <div class="timeline-line"></div>
+                    <div class="timeline-dot"></div>
+                </div>
+                <!-- 14 -->
+                <div class="timeline-item present" data-direction="down" data-length="40">
+                    <div class="timeline-content" contenteditable="true">
+                        <span class="timeline-number">14</span>
+                        <div class="timeline-title">Eigenheit</div>
+                    </div>
+                    <div class="timeline-line"></div>
+                    <div class="timeline-dot"></div>
+                </div>
+                <!-- 15 -->
+                <div class="timeline-item present" data-direction="up" data-length="80">
+                    <div class="timeline-content" contenteditable="true">
+                        <span class="timeline-number">15</span>
+                        <div class="timeline-title">Insider</div>
+                    </div>
+                    <div class="timeline-line"></div>
+                    <div class="timeline-dot"></div>
+                </div>
+            </div>
+
+            <!-- ROW 2: Items 16-30 -->
+            <div class="timeline-row row-2">
+                <div class="section-header header-present-2">🟣 Heute (Teil 2)</div>
+                <div class="section-header header-future">🟢 Morgen</div>
+
+                <!-- 16 -->
+                <div class="timeline-item present" data-direction="down" data-length="120">
+                    <div class="timeline-content" contenteditable="true">
+                        <span class="timeline-number">16</span>
+                        <div class="timeline-title">Ritual</div>
+                    </div>
+                    <div class="timeline-line"></div>
+                    <div class="timeline-dot"></div>
+                </div>
+                <!-- 17 -->
+                <div class="timeline-item present" data-direction="up" data-length="40">
+                    <div class="timeline-content" contenteditable="true">
+                        <span class="timeline-number">17</span>
+                        <div class="timeline-title">Reise</div>
+                    </div>
+                    <div class="timeline-line"></div>
+                    <div class="timeline-dot"></div>
+                </div>
+                <!-- 18 -->
+                <div class="timeline-item present" data-direction="down" data-length="80">
+                    <div class="timeline-content" contenteditable="true">
+                        <span class="timeline-number">18</span>
+                        <div class="timeline-title">Besonderer Abend</div>
+                    </div>
+                    <div class="timeline-line"></div>
+                    <div class="timeline-dot"></div>
+                </div>
+                <!-- 19 -->
+                <div class="timeline-item present" data-direction="up" data-length="120">
+                    <div class="timeline-content" contenteditable="true">
+                        <span class="timeline-number">19</span>
+                        <div class="timeline-title">Sie für mich da</div>
+                    </div>
+                    <div class="timeline-line"></div>
+                    <div class="timeline-dot"></div>
+                </div>
+                <!-- 20 -->
+                <div class="timeline-item present" data-direction="down" data-length="40">
+                    <div class="timeline-content" contenteditable="true">
+                        <span class="timeline-number">20</span>
+                        <div class="timeline-title">Ich für sie da</div>
+                    </div>
+                    <div class="timeline-line"></div>
+                    <div class="timeline-dot"></div>
+                </div>
+                <!-- 21 -->
+                <div class="timeline-item present" data-direction="up" data-length="80">
+                    <div class="timeline-content" contenteditable="true">
+                        <span class="timeline-number">21</span>
+                        <div class="timeline-title">Leichter macht</div>
+                    </div>
+                    <div class="timeline-line"></div>
+                    <div class="timeline-dot"></div>
+                </div>
+                <!-- 22 -->
+                <div class="timeline-item present" data-direction="down" data-length="120">
+                    <div class="timeline-content" contenteditable="true">
+                        <span class="timeline-number">22</span>
+                        <div class="timeline-title">Ihr Satz</div>
+                    </div>
+                    <div class="timeline-line"></div>
+                    <div class="timeline-dot"></div>
+                </div>
+                <!-- 23 -->
+                <div class="timeline-item present" data-direction="up" data-length="40">
+                    <div class="timeline-content" contenteditable="true">
+                        <span class="timeline-number">23</span>
+                        <div class="timeline-title">Alltagsszene</div>
+                    </div>
+                    <div class="timeline-line"></div>
+                    <div class="timeline-dot"></div>
+                </div>
+                <!-- 24 -->
+                <div class="timeline-item present" data-direction="down" data-length="80">
+                    <div class="timeline-content" contenteditable="true">
+                        <span class="timeline-number">24</span>
+                        <div class="timeline-title">Gelernt</div>
+                    </div>
+                    <div class="timeline-line"></div>
+                    <div class="timeline-dot"></div>
+                </div>
+                <!-- 25 -->
+                <div class="timeline-item future" data-direction="up" data-length="40">
+                    <div class="timeline-content" contenteditable="true">
+                        <span class="timeline-number">25</span>
+                        <div class="timeline-title">Wunsch</div>
+                    </div>
+                    <div class="timeline-line"></div>
+                    <div class="timeline-dot"></div>
+                </div>
+                <!-- 26 -->
+                <div class="timeline-item future" data-direction="down" data-length="80">
+                    <div class="timeline-content" contenteditable="true">
+                        <span class="timeline-number">26</span>
+                        <div class="timeline-title">Traum</div>
+                    </div>
+                    <div class="timeline-line"></div>
+                    <div class="timeline-dot"></div>
+                </div>
+                <!-- 27 -->
+                <div class="timeline-item future" data-direction="up" data-length="120">
+                    <div class="timeline-content" contenteditable="true">
+                        <span class="timeline-number">27</span>
+                        <div class="timeline-title">Ziel</div>
+                    </div>
+                    <div class="timeline-line"></div>
+                    <div class="timeline-dot"></div>
+                </div>
+                <!-- 28 -->
+                <div class="timeline-item future" data-direction="down" data-length="40">
+                    <div class="timeline-content" contenteditable="true">
+                        <span class="timeline-number">28</span>
+                        <div class="timeline-title">Versprechen</div>
+                    </div>
+                    <div class="timeline-line"></div>
+                    <div class="timeline-dot"></div>
+                </div>
+                <!-- 29 -->
+                <div class="timeline-item future" data-direction="up" data-length="80">
+                    <div class="timeline-content" contenteditable="true">
+                        <span class="timeline-number">29</span>
+                        <div class="timeline-title">Zukunftsszene</div>
+                    </div>
+                    <div class="timeline-line"></div>
+                    <div class="timeline-dot"></div>
+                </div>
+                <!-- 30 -->
+                <div class="timeline-item future" data-direction="down" data-length="120">
+                    <div class="timeline-content" contenteditable="true">
+                        <span class="timeline-number">30</span>
+                        <div class="timeline-title">Symbol ✨</div>
+                    </div>
+                    <div class="timeline-line"></div>
+                    <div class="timeline-dot"></div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="edit-info">💡 Klicke auf Text zum Bearbeiten | Ziehe Boxen hoch/runter zum Verschieben</div>
+    </div>
+
+    <script>
+        // Initialize positions
+        const spacing = 140; // px between items
+        
+        document.querySelectorAll('.timeline-row').forEach(row => {
+            const items = row.querySelectorAll('.timeline-item');
+            items.forEach((item, index) => {
+                // Set initial X position
+                // Start with some padding (60px)
+                const initialLeft = 60 + (index * spacing);
+                item.style.left = initialLeft + 'px';
+                
+                updateItemPosition(item);
+                
+                // Make title editable, but not the whole content box
+                const content = item.querySelector('.timeline-content');
+                content.removeAttribute('contenteditable');
+                
+                const title = item.querySelector('.timeline-title');
+                title.setAttribute('contenteditable', 'true');
+                
+                // Prevent drag when clicking on title
+                title.addEventListener('mousedown', (e) => {
+                    e.stopPropagation();
+                });
+            });
+            
+            // Set row width to accommodate all items
+            const lastItem = items[items.length - 1];
+            if (lastItem) {
+                // 60 padding + index*spacing + width(120) + extra padding
+                const totalWidth = 60 + ((items.length - 1) * spacing) + 120 + 100;
+                row.style.width = totalWidth + 'px';
+            }
+        });
+
+        function updateItemPosition(item) {
+            const direction = item.dataset.direction; // 'up' or 'down'
+            const length = parseInt(item.dataset.length);
+            const line = item.querySelector('.timeline-line');
+            const content = item.querySelector('.timeline-content');
+            
+            // Reset styles that might interfere
+            content.style.marginTop = '';
+            content.style.marginBottom = '';
+            content.style.top = '';
+            content.style.bottom = '';
+            
+            line.style.top = '';
+            line.style.bottom = '';
+            line.style.height = length + 'px';
+
+            if (direction === 'up') {
+                // Item goes UP from center
+                // Line starts at center (50%) and goes UP
+                line.style.bottom = '50%';
+                line.style.top = 'auto';
+                
+                // Content sits exactly on top of the line
+                // 50% is the center line. We move up by 'length' pixels.
+                content.style.bottom = 'calc(50% + ' + length + 'px)';
+            } else {
+                // Item goes DOWN from center
+                // Line starts at center (50%) and goes DOWN
+                line.style.top = '50%';
+                line.style.bottom = 'auto';
+                
+                // Content sits exactly below the line
+                // 50% is the center line. We move down by 'length' pixels.
+                content.style.top = 'calc(50% + ' + length + 'px)';
+            }
+        }
+
+        // Drag and Drop Logic
+        let draggedItem = null;
+        let startY = 0;
+        let startX = 0;
+        let startLength = 0;
+        let startLeft = 0;
+
+        // Add listeners to both content box and line
+        document.querySelectorAll('.timeline-content').forEach(content => {
+            content.addEventListener('mousedown', startDrag);
+            content.style.cursor = 'move'; // Indicate move in all directions
+        });
+        
+        document.querySelectorAll('.timeline-line').forEach(line => {
+            line.style.cursor = 'ns-resize'; // Indicate vertical resize
+            line.style.width = '10px'; // Increase hit area
+            line.addEventListener('mousedown', startDrag);
+        });
+
+        function startDrag(e) {
+            // If clicking on editable title, don't drag (handled by stopPropagation above, but good safety)
+            if (e.target.isContentEditable) return; 
+            
+            draggedItem = e.target.closest('.timeline-item');
+            startY = e.clientY;
+            startX = e.clientX;
+            startLength = parseInt(draggedItem.dataset.length);
+            startLeft = parseInt(draggedItem.style.left || 0);
+            
+            document.addEventListener('mousemove', onDrag);
+            document.addEventListener('mouseup', stopDrag);
+            e.preventDefault(); // Prevent text selection
+        }
+
+        function onDrag(e) {
+            if (!draggedItem) return;
+
+            const deltaY = e.clientY - startY;
+            const deltaX = e.clientX - startX;
+            const direction = draggedItem.dataset.direction;
+            
+            // --- Y Axis (Length) ---
+            let newLength;
+            if (direction === 'up') {
+                // Dragging up increases length (negative deltaY)
+                newLength = startLength - deltaY;
+            } else {
+                // Dragging down increases length (positive deltaY)
+                newLength = startLength + deltaY;
+            }
+            // Constrain length
+            newLength = Math.max(20, Math.min(newLength, 200));
+            draggedItem.dataset.length = newLength;
+            
+            // --- X Axis (Position) ---
+            // Only move X if dragging the content box, not the line?
+            // Actually, moving the line horizontally makes sense too.
+            let newLeft = startLeft + deltaX;
+            newLeft = Math.max(0, newLeft); // Don't go off left edge
+            
+            // Update styles
+            draggedItem.style.left = newLeft + 'px';
+            updateItemPosition(draggedItem);
+            
+            // Update container width if we drag past the end
+            const row = draggedItem.closest('.timeline-row');
+            const currentWidth = parseInt(row.style.width || 0);
+            if (newLeft + 150 > currentWidth) {
+                row.style.width = (newLeft + 200) + 'px';
+            }
+        }
+
+        function stopDrag() {
+            draggedItem = null;
+            document.removeEventListener('mousemove', onDrag);
+            document.removeEventListener('mouseup', stopDrag);
+        }
+    </script>
+</body>
+</html>
